@@ -1,0 +1,15 @@
+# machine/systemd/server-summary.service — runs `server summary`
+# (the 08:00 summary and the daily audit), started by server-summary.timer.
+# Runs as the server's one account; a failure is told to the operator.
+[Unit]
+Description=Server: summary (the 08:00 summary and the daily audit)
+# server.service: a catch-up run at boot (the timer is Persistent=true) waits until the boot has ended
+After=docker.service server.service
+OnFailure=server-notify@%p.service
+
+[Service]
+Type=oneshot
+User=server
+WorkingDirectory=@SRV@/live
+ExecStart=@SRV@/live/bin/server summary
+TimeoutStartSec=900

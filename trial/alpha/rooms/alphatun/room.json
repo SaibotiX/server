@@ -1,0 +1,16 @@
+{
+  "name": "alphatun",
+  "title": "alphatun",
+  "description": "A room of the trial's made-up trusted project (tunnel).",
+  "icon": "",
+  "tier": 1,
+  "namespace": "tunnel",
+  "door": "documents",
+  "ports": { "alphatun": 8100 },
+  "ram_mb": 64,
+  "needs": [],
+  "links": [ { "title": "alphatun", "path": "/alphatun/" } ],
+  "rotate": { "env": [], "password": [] },
+  "pinned": "2026-01-01",
+  "release_notes": "https://example.org/releases"
+}

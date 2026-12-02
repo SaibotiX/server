@@ -1,0 +1,16 @@
+{
+  "name": "NAME",
+  "title": "NAME",
+  "description": "What the room is for, in one sentence for the front page.",
+  "icon": "",
+  "tier": 1,
+  "namespace": "tunnel",
+  "door": "DOOR",
+  "ports": { "NAME": 0 },
+  "ram_mb": 256,
+  "needs": [],
+  "links": [ { "title": "NAME", "path": "/NAME/" } ],
+  "rotate": { "env": ["NAME_API_KEY"], "password": [] },
+  "pinned": "YYYY-MM-DD",
+  "release_notes": "https://example.org/releases"
+}

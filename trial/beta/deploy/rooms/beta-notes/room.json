@@ -1,0 +1,16 @@
+{
+  "name": "beta-notes",
+  "title": "beta-notes",
+  "description": "A room of the trial's made-up contained project (plain).",
+  "icon": "",
+  "tier": 1,
+  "namespace": "plain",
+  "door": "guest",
+  "ports": { "beta-notes": 8200 },
+  "ram_mb": 64,
+  "needs": [],
+  "links": [ { "title": "beta-notes", "path": "/beta-notes/" } ],
+  "rotate": { "env": [], "password": [] },
+  "pinned": "2026-01-01",
+  "release_notes": "https://example.org/releases"
+}

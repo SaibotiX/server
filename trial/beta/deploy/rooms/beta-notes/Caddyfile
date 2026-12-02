@@ -1,0 +1,5 @@
+# rooms/beta-notes/Caddyfile — the trial room's route (trial/trial.sh).
+@beta-notes path /beta-notes /beta-notes/*
+handle @beta-notes {
+	reverse_proxy beta-beta-notes:8200
+}

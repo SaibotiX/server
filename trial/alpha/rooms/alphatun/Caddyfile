@@ -1,0 +1,5 @@
+# rooms/alphatun/Caddyfile — the trial room's route (trial/trial.sh).
+@alphatun path /alphatun /alphatun/*
+handle @alphatun {
+	reverse_proxy alpha-tunnel:8100
+}

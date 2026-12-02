@@ -1,0 +1,5 @@
+# rooms/beta/Caddyfile — the trial room's route (trial/trial.sh).
+@beta path /beta /beta/*
+handle @beta {
+	reverse_proxy beta-tunnel:8100
+}

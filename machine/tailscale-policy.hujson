@@ -1,0 +1,33 @@
+// machine/tailscale-policy.hujson — the tailnet policy (access control list).
+//
+// This is the committed copy of what the operator pastes into the Tailscale
+// admin console (Access controls) BEFORE the server joins the tailnet. It
+// replaces Tailscale's default allow-all policy.
+//
+// What it says, in words:
+//   - the server is a tagged node, tag:server; only tailnet admins may
+//     create that tag and generate auth keys for it;
+//   - the members' devices may talk to each other (autogroup:self);
+//   - the members' devices may reach the server on exactly five ports:
+//     22 (sshd, key-only), 443 (main door), 8443 (notify door),
+//     8444 (documents door), 8445 (guest door: the pages of contained
+//     projects);
+//   - nothing else is allowed. There is no rule with tag:server as a
+//     source, so the server can open no connection to any device;
+//   - no "ssh" section: Tailscale SSH is off (key-only sshd is the shell);
+//   - no autoApprovers, no exit-node or subnet-route grants, no Funnel
+//     node attribute.
+// This limits ports, not identity: who is let in to the server's pages is
+// decided by Caddy's operator gate, never by this file alone.
+{
+	"tagOwners": {
+		"tag:server": ["autogroup:admin"],
+	},
+	"acls": [
+		// a member's devices may reach each other; the server is not a
+		// member of this group
+		{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self:*"]},
+		// members' devices may reach the server on the five ports only
+		{"action": "accept", "src": ["autogroup:member"], "dst": ["tag:server:22,443,8443,8444,8445"]},
+	],
+}

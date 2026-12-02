@@ -1,0 +1,29 @@
+# rooms/alphatun/compose.yaml — a room inside the tunnel of the trial's made-up trusted project (trial/trial.sh).
+services:
+  alphatun:
+    image: python:3.14.8-alpine
+    container_name: alpha-alphatun
+    restart: unless-stopped
+    network_mode: "service:tunnel"
+    depends_on:
+      tunnel:
+        condition: service_healthy
+        restart: true
+    user: "${PUID}:${PGID}"
+    command: ["python3", "-I", "-S", "-B", "/room/serve.py", "8100", "alphatun"]
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - ./rooms/alphatun:/room:ro
+      - ./data/alphatun:/data
+    mem_limit: 64m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # the tunnel's probe first, then the program
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9999', timeout=2); u.urlopen('http://127.0.0.1:8100/alphatun/', timeout=2)"]
+      interval: 2s
+      timeout: 5s
+      retries: 15

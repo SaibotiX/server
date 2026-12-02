@@ -1,0 +1,24 @@
+# rooms/alphaweb/compose.yaml — a plain room of the trial's made-up trusted project (trial/trial.sh).
+services:
+  alphaweb:
+    image: python:3.14.8-alpine
+    container_name: alpha-alphaweb
+    restart: unless-stopped
+    user: "${PUID}:${PGID}"
+    command: ["python3", "-I", "-S", "-B", "/room/serve.py", "8200", "alphaweb"]
+    environment:
+      - TZ=${TZ}
+      - ALPHAWEB_API_KEY=${ALPHAWEB_API_KEY}
+    volumes:
+      - ./rooms/alphaweb:/room:ro
+      - ./data/alphaweb:/data
+    mem_limit: 64m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/alphaweb/', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

@@ -1,0 +1,42 @@
+# rooms/beta-notes/compose.yaml — a plain room of the trial's made-up contained project (trial/trial.sh), with a
+# one-shot service that makes what the room then only reads: nothing of this project runs on the machine.
+services:
+  beta-notes:
+    image: python:3.14.8-alpine
+    container_name: beta-beta-notes
+    restart: unless-stopped
+    depends_on:
+      beta-notes-build:
+        condition: service_completed_successfully
+    user: "${PUID}:${PGID}"
+    command: ["python3", "-I", "-S", "-B", "/app/serve.py", "8200", "beta-notes"]
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - ./data/beta-notes:/data
+      - ./data/beta-notes.app:/app:ro
+    mem_limit: 64m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/beta-notes/', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  beta-notes-build:
+    image: python:3.14.8-alpine
+    container_name: beta-beta-notes-build
+    restart: "no"
+    user: "${PUID}:${PGID}"
+    command: ["cp", "/src/deploy/rooms/beta-notes/serve.py", "/out/serve.py"]
+    volumes:
+      - ./live:/src:ro
+      - ./data/beta-notes.app:/out
+    mem_limit: 64m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- dashboard/index.html — the front page of the server. Served by the
+     hallway at / on the main door. One static
+     file, no framework, nothing loaded from outside. It reads /rooms.json, which
+     the server's command puts together from what each project handed in at its
+     `up`: one section per project, in the order of the list of projects, each
+     with the project's enabled rooms. With one project the page shows the rooms
+     alone; with more, every section gets its project's title. Everything is
+     rendered with createElement and textContent, never innerHTML, and a tile
+     links only to a path of this server (a link that is no plain path gets no
+     tile).
+     A device whose Tailscale tunnel passes no traffic can still show this page
+     from its browser cache; its request then waits forever. So the list
+     starts as "loading…", says after eight seconds
+     what to do on the device, and a refusal names its status. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Server</title>
+<style>
+  :root { color-scheme: light dark; --fg: #222; --bg: #fafafa; --card: #fff; --line: #ddd; --muted: #666; --accent: #2a6f97; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e6e6e6; --bg: #181818; --card: #222; --line: #333; --muted: #999; --accent: #7fb3d5; } }
+  body { margin: 0; padding: 1.5rem; font: 16px/1.4 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+  h1 { margin: 0 0 1rem; font-size: 1.6rem; }
+  h2 { margin: 1.5rem 0 .5rem; font-size: 1.1rem; color: var(--muted); font-weight: 600; }
+  h2.project { margin-top: 2.2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.3rem; color: var(--fg); }
+  h2.project:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  h3 { margin: 1.2rem 0 .5rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; }
+  a.room { display: block; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: inherit; text-decoration: none; }
+  a.room:hover { border-color: var(--accent); }
+  .room .title { font-weight: 600; }
+  .room .desc { color: var(--muted); font-size: .9rem; }
+  .room .badge { float: right; font-size: .75rem; color: var(--muted); }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Server</h1>
+<div id="rooms" class="muted">loading…</div>
+<noscript><p class="muted">This page needs scripts enabled to list the rooms.</p></noscript>
+<script>
+(function () {
+  'use strict';
+  var host = location.hostname;
+  var doorBase = { main: '', documents: 'https://' + host + ':8444', notify: 'https://' + host + ':8443', guest: 'https://' + host + ':8445' };
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function roomHref(room, path) {
+    if (room.door === 'notify') return doorBase.notify + '/';
+    return (doorBase[room.door] || '') + path;
+  }
+  // A link is a plain path of this server: one slash at its start, no second
+  // one (that would name another host), no backslash. Anything else is no tile.
+  function plainPath(p) {
+    return typeof p === 'string' && p.charAt(0) === '/' && p.charAt(1) !== '/' && p.indexOf('\\') === -1;
+  }
+  // A room's tiles: its links; without a links list one default tile; an empty
+  // list means no tile (a room that is no page to visit).
+  function tilesOf(room) {
+    var links = Array.isArray(room.links) ? room.links : [{ title: room.title, path: '/' + room.name }];
+    return links.filter(function (l) { return l && plainPath(l.path); });
+  }
+  var DEVICE_STEP = 'Open the Tailscale app on this device, switch it off and on again (or restart the device), then reload this page.';
+  // After eight seconds without an answer the rooms box says what is wrong.
+  var waiting = setTimeout(function () {
+    var box = document.getElementById('rooms');
+    if (box.className === 'muted') box.textContent = 'Still waiting for the server. If this does not change, this device\'s Tailscale connection is not passing traffic. ' + DEVICE_STEP;
+  }, 8000);
+  function clearBox(id) {
+    var box = document.getElementById(id);
+    box.textContent = '';
+    box.className = '';
+    return box;
+  }
+  // One project's rooms, grouped by tier. Returns how many rooms have a tile.
+  function renderSection(box, section, withTitle) {
+    var rooms = Array.isArray(section.rooms) ? section.rooms : [];
+    var tiers = {};
+    var count = 0;
+    rooms.forEach(function (r) { if (r && tilesOf(r).length) { (tiers[r.tier] = tiers[r.tier] || []).push(r); count++; } });
+    if (!count) return 0;
+    if (withTitle) box.appendChild(el('h2', 'project', section.title || section.project || ''));
+    Object.keys(tiers).sort().forEach(function (t) {
+      box.appendChild(el(withTitle ? 'h3' : 'h2', null, 'Tier ' + t));
+      var grid = el('div', 'rooms');
+      tiers[t].forEach(function (r) {
+        tilesOf(r).forEach(function (l) {
+          var a = el('a', 'room');
+          a.href = roomHref(r, l.path);
+          var badge = r.ondemand ? 'on demand' : (r.wired ? '' : 'not wired yet');
+          if (badge) a.appendChild(el('span', 'badge', badge));
+          a.appendChild(el('div', 'title', (r.icon ? r.icon + ' ' : '') + l.title));
+          a.appendChild(el('div', 'desc', r.description || ''));
+          grid.appendChild(a);
+        });
+      });
+      box.appendChild(grid);
+    });
+    return count;
+  }
+  // The list is one section per project, in the server's order.
+  function renderRooms(sections) {
+    clearTimeout(waiting);
+    var box = clearBox('rooms');
+    if (!Array.isArray(sections)) sections = [];
+    var withTitle = sections.length > 1;
+    var count = 0;
+    sections.forEach(function (s) { if (s) count += renderSection(box, s, withTitle); });
+    if (!count) box.appendChild(el('p', 'muted', 'No room is enabled yet.'));
+  }
+  // A refusal keeps its status ("HTTP 403": this device is not let in); a request that never
+  // reaches the server reads "no answer from the server".
+  function body(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  function noAnswer() { throw new Error('no answer from the server'); }
+  function reason(err) { return (err && err.message) ? err.message : 'unknown error'; }
+  function roomsFailed(err) {
+    clearTimeout(waiting);
+    var why = reason(err);
+    var box = clearBox('rooms');
+    box.appendChild(el('p', 'muted', 'rooms.json could not be loaded (' + why + ').' + (why.indexOf('no answer') === 0 ? ' ' + DEVICE_STEP : '')));
+  }
+  fetch('/rooms.json', { credentials: 'same-origin' }).then(body, noAnswer).then(renderRooms).catch(roomsFailed);
+})();
+</script>
+</body>
+</html>

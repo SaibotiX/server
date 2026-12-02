@@ -1,0 +1,4 @@
+{"log-driver":"local","log-opts":{"max-size":"10m","max-file":"3"},
+ "live-restore":true,"no-new-privileges":true,
+ "default-address-pools":[{"base":"172.29.0.0/16","size":24}],
+ "ip":"127.0.0.1","dns":["192.0.2.1"]}

@@ -1,0 +1,21 @@
+# machine/systemd/server-fence-order.service — after every tailscaled
+# start, puts the egress fence's jump back as FORWARD's first rule.
+# tailscaled inserts its ts-forward jump (accept everything out tailscale0)
+# at position 1 when it starts, ahead of the fence; this oneshot runs
+# `egress-fence.sh --order` (waits up to 60 s for that jump, then moves
+# -j DOCKER-USER first, without touching the chain's rules). WantedBy=
+# tailscaled.service and no RemainAfterExit, so every start or restart of
+# tailscaled (an unattended upgrade among them) runs it again; it requires
+# nothing, so it never starts, stops or restarts Docker, the fence unit or
+# tailscaled. By hand: `sudo systemctl start server-fence-order`.
+[Unit]
+Description=Egress fence: DOCKER-USER first in FORWARD after tailscaled starts
+After=tailscaled.service server-fence.service docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@SRV@/live/machine/egress-fence.sh --order
+TimeoutStartSec=90
+
+[Install]
+WantedBy=tailscaled.service

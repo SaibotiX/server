@@ -1,0 +1,55 @@
+# hallway/compose.yaml — the hallway: the one web server every request passes.
+# The server's own: no project writes or changes it.
+#
+# A Compose project of its own (`server`), started by the server's command
+# and by nothing else. Its ports are the only `ports:` on the whole server:
+# the five doors on the machine's loopback. `tailscale serve` maps the
+# operator's addresses onto four of them (main, documents, notify, guest); the
+# fifth (8083) is the service door, for the machine alone.
+#
+# What is not written here follows from the list of projects, so the server's
+# command writes it into a second file at every start (.generated/
+# hallway.networks.yaml): the fenced network at 172.29.1.2, and every
+# project's plain network at its .2.
+#
+# The three ${...} values come from the server's command for this one call:
+# where the server's checkout lies, where its state lies, and the operator's
+# login from the server's own .env. An empty login makes the hallway's file
+# invalid on purpose, so no door opens.
+#
+# It runs as root: its binary's file capability cannot be gained under
+# no-new-privileges. Its Caddyfile is mounted as a folder, so that a pull
+# (a new file) is still seen by `caddy reload`.
+name: server
+
+services:
+  hallway:
+    image: caddy:2.11
+    container_name: server-hallway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:8084:8084"
+    environment:
+      TS_OPERATOR_LOGIN: ${TS_OPERATOR_LOGIN}
+    volumes:
+      - ${SERVER_LIVE}/caddy:/etc/caddy:ro
+      - ${SERVER_STATE}/.generated/routes:/srv/routes:ro
+      - ${SERVER_STATE}/.generated/www:/srv/www:ro
+      - ${SERVER_LIVE}/dashboard:/srv/dashboard:ro
+      - ${SERVER_STATE}/data/caddy/data:/data
+      - ${SERVER_STATE}/data/caddy/config:/config
+    mem_limit: 128m
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # any HTTP answer from the main door counts (127.0.0.1 passes the gate, then 403)
+      test: ["CMD-SHELL", "wget -q -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

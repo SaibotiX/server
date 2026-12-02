@@ -1,0 +1,21 @@
+# machine/systemd/server-fence.service — installs the egress fence
+# (machine/egress-fence.sh) before Docker starts, at every boot, so the
+# DOCKER-USER chain exists before dockerd adds its own jump. ExecReload runs
+# the script again (after a WIREGUARD_ENDPOINT_PORT change:
+# `sudo systemctl reload server-fence`, never restart, because Requires=
+# propagation would restart Docker as well). Independent of ufw.
+[Unit]
+Description=Egress fence (DOCKER-USER chain)
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=@SRV@/live/machine/egress-fence.sh
+ExecReload=@SRV@/live/machine/egress-fence.sh
+
+[Install]
+RequiredBy=docker.service
+WantedBy=multi-user.target

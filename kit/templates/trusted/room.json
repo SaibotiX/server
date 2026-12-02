@@ -1,0 +1,18 @@
+{
+  "name": "NAME",
+  "title": "Title",
+  "description": "One sentence for the dashboard.",
+  "icon": "",
+  "tier": 2,
+  "namespace": "tunnel",
+  "door": "main",
+  "ports": { "NAME": 0 },
+  "ram_mb": 256,
+  "needs": [],
+  "links": [
+    { "title": "Title", "path": "/NAME" }
+  ],
+  "rotate": { "env": [], "password": [] },
+  "pinned": "YYYY-MM-DD",
+  "release_notes": "https://example.org/releases"
+}

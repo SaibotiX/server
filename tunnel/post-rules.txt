@@ -1,0 +1,7 @@
+# tunnel/post-rules.txt — gluetun post-rule for every tunnel of the server.
+# Mounted read-only at /iptables/post-rules.txt in each; gluetun runs these
+# lines after its own firewall rules (and again after every reconnect). `-I`,
+# because gluetun's own subnet accept comes first: the namespace may ANSWER
+# Caddy (ESTABLISHED) but never OPEN a connection to the bridge. The egress
+# fence (machine/egress-fence.sh) repeats this rule for the exit block.
+iptables -I OUTPUT -o eth0 -d 172.29.1.0/24 -m conntrack --ctstate NEW -j DROP

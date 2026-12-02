@@ -1,0 +1,24 @@
+# trial/tunnel.yaml — what stands in for a tunnel in the trial (trial/trial.sh).
+# It has the placeholders of the real definition (tunnel/tunnel.yaml) and none
+# of its substance: no VPN, no kill switch, no post-rule. It only answers the
+# probe every room's healthcheck asks first (127.0.0.1:9999), so that rooms
+# can live in its namespace. Nothing here ever runs on the server.
+  @TUNNEL@:
+    image: python:3.14.8-alpine
+    container_name: @PROJECT@-@TUNNEL@
+    restart: unless-stopped
+    networks:
+      @FENCED@:
+        ipv4_address: @ADDRESS@
+    command: ["python3", "-I", "-S", "-B", "-m", "http.server", "9999", "--bind", "127.0.0.1", "--directory", "/var/empty"]
+    environment:
+      TRIAL_KEY: ${@KEYVAR@}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9999', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    mem_limit: 64m
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true

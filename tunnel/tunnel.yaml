@@ -1,0 +1,65 @@
+# tunnel/tunnel.yaml — the fixed definition of a tunnel. The server's own: no
+# project writes or changes a tunnel.
+#
+# A tunnel is a VPN container (gluetun, WireGuard) whose network namespace a
+# project's rooms run in (network_mode: "service:<tunnel>"). This is the one
+# text every tunnel of every project is made from: the server's command fills
+# in the words between @ signs from its list of projects and writes the
+# result into the project's .generated/base.yaml before every use.
+#
+#   @PROJECT@  the project            @TUNNEL@   the tunnel's name in it
+#   @ADDRESS@  its address in the reserved block of the fenced bridge
+#   @WG@       the beginning of its three WireGuard variables in the
+#              project's own .env (TUNNEL for `tunnel`, BROWSER for
+#              `browser-tunnel`)
+#   @KEYVAR@   the variable that holds its control key there
+#   @WGPORT@   the WireGuard port the egress fence lets out (the server's)
+#   @FENCED@   the fenced network     @LIVE@  the server's own checkout
+#   @VPN_PROVIDER@  gluetun's name of the VPN provider (VPN_SERVICE_PROVIDER
+#              in the server's .env)
+#   @VPN_DNS@  the provider's resolver inside the tunnel (VPN_DNS_ADDRESS in
+#              the server's .env)
+#
+# What makes it a kill switch and must never change: gluetun's own firewall
+# (no FIREWALL_* setting here), IPv6 off, no DNS server of its own and the
+# VPN provider's resolver inside the tunnel as the only one, the
+# server list built into the image (no updater), the control server on the
+# namespace's loopback behind a key, and the post-rule: the namespace may
+# answer the hallway and never opens a connection to the bridge.
+  @TUNNEL@:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: @PROJECT@-@TUNNEL@
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: 1
+    networks:
+      @FENCED@:
+        ipv4_address: @ADDRESS@
+    environment:
+      TZ: ${TZ}
+      VPN_SERVICE_PROVIDER: @VPN_PROVIDER@
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${@WG@_WIREGUARD_PRIVATE_KEY}
+      WIREGUARD_ADDRESSES: ${@WG@_WIREGUARD_ADDRESSES}
+      WIREGUARD_ENDPOINT_PORT: "@WGPORT@"
+      SERVER_COUNTRIES: ${@WG@_SERVER_COUNTRIES}
+      DNS_SERVER: "off"
+      DNS_ADDRESS: @VPN_DNS@
+      UPDATER_PERIOD: "0"
+      HTTP_CONTROL_SERVER_ADDRESS: 127.0.0.1:8000
+      HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE: '{"auth":"apikey","apikey":"${@KEYVAR@}"}'
+      HEALTH_TARGET_ADDRESSES: cloudflare.com:443
+      HEALTH_RESTART_VPN: "on"
+      VERSION_INFORMATION: "off"
+    volumes:
+      - ./data/@TUNNEL@:/gluetun
+      - @LIVE@/tunnel/post-rules.txt:/iptables/post-rules.txt:ro
+    mem_limit: 256m
+    pids_limit: 512
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true

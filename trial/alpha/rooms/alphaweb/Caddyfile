@@ -1,0 +1,5 @@
+# rooms/alphaweb/Caddyfile — the trial room's route (trial/trial.sh).
+@alphaweb path /alphaweb /alphaweb/*
+handle @alphaweb {
+	reverse_proxy alpha-alphaweb:8200
+}

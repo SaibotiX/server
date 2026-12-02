@@ -1,0 +1,16 @@
+{
+  "name": "beta",
+  "title": "beta",
+  "description": "A room of the trial's made-up contained project (tunnel).",
+  "icon": "",
+  "tier": 1,
+  "namespace": "tunnel",
+  "door": "guest",
+  "ports": { "beta": 8100 },
+  "ram_mb": 64,
+  "needs": [],
+  "links": [ { "title": "beta", "path": "/beta/" } ],
+  "rotate": { "env": [], "password": [] },
+  "pinned": "2026-01-01",
+  "release_notes": "https://example.org/releases"
+}

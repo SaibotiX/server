@@ -1,0 +1,40 @@
+# rooms/NAME/compose.yaml — ONE LINE: what this room is.
+#
+# Paths are relative to the repository root (the server's command reads this file
+# after what lies beneath the project's rooms). Rules: kit/tools/contract.sh. Values (image tag,
+# port, RAM, namespace, door): this room's room.json.
+services:
+  NAME:
+    image: IMAGE:TAG                       # exactly the tag
+    container_name: PROJECT-NAME
+    restart: unless-stopped
+    network_mode: "service:tunnel"         # service:browser-tunnel for code the operator does not control; plain rooms delete this line
+    depends_on:
+      tunnel:                              # the gluetun this room lives in; plain rooms delete the block
+        condition: service_healthy
+        restart: true                      # restart with the tunnel
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      # base path, API key, login, telemetry off: the exact names
+    volumes:
+      - ./data/NAME:/config
+      # - ./data/shared/SUBTREE:/shared/SUBTREE   # only the subtrees this room touches
+      # A second folder of the room lies BESIDE the first, never inside it:
+      # - ./data/NAME.cache:/cache
+      # A container can swap anything inside a folder it may write for a link, and
+      # at its next start Docker mounts what the link names: any folder of the
+      # server. `doctor` refuses a mount inside a folder a container can write.
+    mem_limit: 256m                        # the same number as ram_mb in room.json
+    pids_limit: 512
+    cap_drop: [ALL]                        # for an image that starts as root and drops to PUID/PGID itself;
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, KILL]   # an image that runs as a user from the start uses user: "${PUID}:${PGID}" and no cap_add
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:                           # mandatory for tunnelled rooms: the tunnel probe first, then the app
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:9999 && curl -fsS -o /dev/null http://127.0.0.1:PORT/NAME/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s

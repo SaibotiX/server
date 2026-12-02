@@ -1,0 +1,10 @@
+# machine/systemd/server-summary.timer — *-*-* 08:00:00: summary (the 08:00 summary and the daily audit).
+[Unit]
+Description=Server timer: summary (the 08:00 summary and the daily audit)
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

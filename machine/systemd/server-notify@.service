@@ -1,0 +1,12 @@
+# machine/systemd/server-notify@.service — the OnFailure target of every
+# unit of the server: one message on the alert path that names the unit
+# that failed. %i is the failed unit's name without its suffix
+# (server-update, ...). It has no OnFailure of its own.
+[Unit]
+Description=Server: tell the operator that %i failed
+
+[Service]
+Type=oneshot
+User=server
+WorkingDirectory=@SRV@/live
+ExecStart=@SRV@/live/bin/server notify "unit failed: %i" "systemd unit %i failed; on the server: journalctl -u %i -n 50"

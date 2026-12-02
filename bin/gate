@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# bin/gate — what a contained project's ssh key opens, and the only thing it opens.
+#
+# A trusted project is worked on with the account's own key: a shell on the server. A
+# contained project gets a key of its own, and sshd runs this file for every login with
+# that key, whatever was asked for. One line per project in the account's
+# ~/.ssh/authorized_keys, added by the operator alone:
+#
+#   command="<the account's home>/server/live/bin/gate <project>",restrict <the public key> <project>
+#
+# (`restrict` switches off forwarding of ports, of the agent and of X11, the terminal and
+# the account's own login script.)
+#
+# The gate reads what was asked (SSH_ORIGINAL_COMMAND) and lets two things through:
+#
+#   server <project> <verb> [words]    the server's command for this project, with one of
+#                                      the verbs listed below
+#   git-receive-pack / git-upload-pack on <project>/repo.git: a push to, or a fetch from,
+#                                      the project's own repository on the server
+#
+# Everything else is refused with one line: a login without a command (no shell), another
+# project, a verb for the whole server, a file copy, anything with a character outside
+# the plain set. What was asked is never handed to a shell: it is split into words at
+# single spaces, every word is letters, digits and . _ / = : @ , + -, and the words are
+# passed on as they are. So no quote, no semicolon, no dollar sign and no line break can
+# reach anything. The server's command checks every word again for what it means.
+#
+# Nothing here is secret. It prints nothing but its one line of refusal.
+set -uo pipefail
+refuse() { echo "gate: $*" >&2; exit 1; }
+
+project=${1:-}
+asked=${SSH_ORIGINAL_COMMAND:-}
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd) || refuse "the gate cannot find itself"
+home=$(getent passwd server 2>/dev/null | cut -d: -f6)                # the home of the server's one account
+[[ -z ${SERVER_TRIAL:-} || -d /etc/server ]] || home=$SERVER_TRIAL    # a trial on another machine (trial/trial.sh); on the server this is never read
+[[ -n $home ]] || refuse "the server's account is not there"
+# what a contained project's own key may ask the server's command for (README.md lists the verbs)
+VERBS=(pull up down test doctor status config logs exec wake sleep update secrets inputs help)
+
+[[ $project =~ ^[a-z][a-z0-9-]*$ ]] || refuse "this key names no project"
+[[ -n $asked ]] || refuse "this key opens the server's command for $project and nothing else: ssh <server> 'server $project <verb>'"
+(( ${#asked} <= 1024 )) || refuse "what was asked is too long"
+[[ $asked != *$'\n'* && $asked != *$'\r'* ]] || refuse "one line at a time"
+
+# a push or a fetch: git asks for the repository in single quotes, by one of three spellings of the same place
+if [[ $asked =~ ^(git-receive-pack|git-upload-pack)\ \'?([A-Za-z0-9._/~-]+)\'?$ ]]; then
+  tool=${BASH_REMATCH[1]}; path=${BASH_REMATCH[2]}
+  # shellcheck disable=SC2088  # the tilde is compared as the two characters git sent, never expanded
+  case $path in
+    "$project/repo.git"|"~/$project/repo.git"|"/~/$project/repo.git"|"$home/$project/repo.git") ;;
+    *) refuse "this key pushes to and fetches from $project/repo.git and nothing else" ;;
+  esac
+  [[ -d $home/$project/repo.git ]] || refuse "the repository of $project is not there yet (the operator admits the project first: server admit $project)"
+  exec git "${tool#git-}" "$home/$project/repo.git"
+fi
+
+[[ $asked =~ ^[A-Za-z0-9._/=:@,+\ -]+$ ]] || refuse "only letters, digits and . _ / = : @ , + - are passed on (no quotes, no shell)"
+read -r -a words <<<"$asked"
+(( ${#words[@]} >= 3 )) || refuse "ask for: server $project <verb>"
+[[ ${words[0]} == server ]] || refuse "this key opens the server's command and nothing else: server $project <verb>"
+[[ ${words[1]} == "$project" ]] || refuse "this key is for $project and no other project, and for no verb of the whole server"
+verb=${words[2]}; ok=0
+for v in "${VERBS[@]}"; do [[ $v == "$verb" ]] && ok=1; done
+(( ok )) || refuse "the verb '$verb' is not one this key may ask for"
+for w in "${words[@]}"; do [[ $w != --reveal ]] || refuse "--reveal prints passwords: the operator runs it on the server itself"; done
+exec "$here/server" "${words[@]:1}"

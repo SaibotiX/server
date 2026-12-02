@@ -1,0 +1,11 @@
+# rooms/NAME/Caddyfile — route for the NAME room (door: see room.json).
+# The application is configured with /NAME as its base path, so the prefix
+# is passed through. The named matcher stops at the path boundary on purpose
+# (a bare `/NAME*` would also match `/NAME-other`); `handle` takes a single
+# matcher token, which is why the two paths need a named matcher.
+# Only when the app cannot take a prefix: `redir /NAME /NAME/` plus
+# `handle_path /NAME/* { ... }`. No `log` directive.
+@NAME path /NAME /NAME/*
+handle @NAME {
+	reverse_proxy PROJECT-tunnel:PORT
+}

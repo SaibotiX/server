@@ -1,0 +1,157 @@
+# caddy/Caddyfile — the hallway: the one web server every request passes. The
+# server's own: no project writes or changes it.
+#
+# Five site blocks, one per door. tailscale serve on the machine maps the
+# tailnet ports onto four of them (443→8080 main, 8444→8082 documents,
+# 8443→8081 notify, 8445→8084 guest); 8083 is the service door, for the
+# machine alone (the server's command, a trusted project's wire.sh and
+# test.sh).
+# Every door first refuses any client that is not the bridge gateway
+# 172.29.1.1 (where every door and every request of the machine arrives) or
+# 127.0.0.1 (the healthcheck), strips forged Remote-* headers, refuses
+# cross-site requests that are not top-level navigations, and sets the
+# response headers. The main, documents and guest doors then let only the operator in
+# (Tailscale-User-Login equals TS_OPERATOR_LOGIN, read from the hallway's
+# environment; an empty value makes this file invalid on purpose, so no door
+# opens) and set Remote-User: operator for the rooms that log in by identity
+# (the same name for all).
+#
+# Caddy sorts directives by its fixed order and keeps written order only among
+# `handle` blocks without a path matcher, so every site block's top level holds
+# nothing but such `handle` blocks, in this order; path routes live inside them.
+# The Tailscale-User-* deletes sit INSIDE the operator block (a top-level
+# request_header would run before the @operator matcher and turn the door into a
+# 403 for everyone) and at the top of the notify and service doors.
+#
+# The rooms' routes are loaded from .generated/routes/<door>/ of the server's
+# state (mounted at /srv/routes). The server's command writes them there from
+# what each project handed in at its `up`, after it let Caddy read all of them
+# together: a trusted project's enabled rooms are on the service door at once;
+# a room is on its own door only once it is wired. The notify door has no
+# identity gate and no first user to wait for (the alert service's accounts
+# are in its rendered configuration), so its route is loaded at once and is
+# not imported into the service door (the machine posts to 127.0.0.1:8081
+# directly).
+# No `log` directive anywhere: an access log would be a viewing history.
+{
+	auto_https off
+	admin localhost:2019
+	servers {
+		trusted_proxies static 172.29.1.1/32
+	}
+}
+
+# The gate: on every door, before anything else.
+(gate) {
+	@outsider not remote_ip 172.29.1.1 127.0.0.1
+	handle @outsider {
+		respond 403
+	}
+	request_header -Remote-User
+	request_header -Remote-Email
+	request_header -Remote-Name
+	request_header -Remote-Roles
+	request_header -Remote-Filter
+	@cross_site {
+		header Sec-Fetch-Site cross-site
+		header Sec-Fetch-Site same-site
+		not {
+			method GET HEAD
+			header Sec-Fetch-Mode navigate
+		}
+	}
+	handle @cross_site {
+		respond 403
+	}
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		?X-Frame-Options SAMEORIGIN
+		?Content-Security-Policy "frame-ancestors 'self'"
+	}
+	encode zstd gzip
+}
+
+# The operator gate: the main, the documents and the guest door. {args[0]} is the routes directory
+# of the door, {args[1]} what an unmatched path gets (the front page or 404).
+(operator) {
+	@operator header Tailscale-User-Login {$TS_OPERATOR_LOGIN}
+	handle @operator {
+		request_header Remote-User operator
+		request_header -Tailscale-User-Login
+		request_header -Tailscale-User-Name
+		request_header -Tailscale-User-Profile-Pic
+		import {args[0]}
+		import {args[1]}
+	}
+	handle {
+		respond 403
+	}
+}
+
+# The front page and its list, main door only.
+(dashboard) {
+	handle /rooms.json {
+		root * /srv/www
+		file_server
+	}
+	handle {
+		root * /srv/dashboard
+		file_server
+	}
+}
+
+# Anything the door's rooms do not match.
+(not_found) {
+	handle {
+		respond 404
+	}
+}
+
+# The main door (tailscale serve :443).
+:8080 {
+	import gate
+	import operator "/srv/routes/main/*.caddy" dashboard
+}
+
+# The documents door (tailscale serve :8444): a separate browser origin for
+# the rooms that render or serve documents fetched from the internet.
+:8082 {
+	import gate
+	import operator "/srv/routes/documents/*.caddy" not_found
+}
+
+# The guest door (tailscale serve :8445): the door of contained projects. All
+# rooms on one door are one browser origin, where a page of one room can act
+# on the others in the operator's browser. So the pages of a project that only
+# visits get an origin of their own, apart from the rooms of a trusted one.
+:8084 {
+	import gate
+	import operator "/srv/routes/guest/*.caddy" not_found
+}
+
+# The notify door (tailscale serve :8443): ntfy's own accounts, no identity gate.
+:8081 {
+	import gate
+	handle {
+		request_header -Tailscale-User-Login
+		request_header -Tailscale-User-Name
+		request_header -Tailscale-User-Profile-Pic
+		import /srv/routes/notify/*.caddy
+		import not_found
+	}
+}
+
+# The service door (the machine only, never served on the tailnet): a trusted
+# project's enabled rooms, wired or not, with the identity stripped and none set.
+:8083 {
+	import gate
+	handle {
+		request_header -Tailscale-User-Login
+		request_header -Tailscale-User-Name
+		request_header -Tailscale-User-Profile-Pic
+		import /srv/routes/service/*.caddy
+		import not_found
+	}
+}

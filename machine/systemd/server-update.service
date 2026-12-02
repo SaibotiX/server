@@ -1,0 +1,15 @@
+# machine/systemd/server-update.service — runs `server update`
+# (the pinned images pulled again, every project's leak tests), started by server-update.timer.
+# Runs as the server's one account; a failure is told to the operator.
+[Unit]
+Description=Server: update (the pinned images pulled again, every project's leak tests)
+# server.service: a catch-up run at boot (the timer is Persistent=true) waits until the boot has ended
+After=docker.service server.service
+OnFailure=server-notify@%p.service
+
+[Service]
+Type=oneshot
+User=server
+WorkingDirectory=@SRV@/live
+ExecStart=@SRV@/live/bin/server update
+TimeoutStartSec=3600

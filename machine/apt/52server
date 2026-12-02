@@ -1,0 +1,18 @@
+// machine/apt/52server — unattended-upgrades for the server. Installed by
+// the host stage of machine/bootstrap.sh as /etc/apt/apt.conf.d/52server.
+// Security and stable updates from Debian, Docker CE and Tailscale are
+// installed daily; when a package asks for a reboot, the server reboots at
+// 04:30 in its own time zone (server.service starts everything again). The
+// lists below are appended to the ones 50unattended-upgrades ships.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename},label=Debian";
+        "origin=Debian,codename=${distro_codename},label=Debian-Security";
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+        "o=Docker";
+        "o=Tailscale";
+};
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

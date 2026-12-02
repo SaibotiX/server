@@ -1,0 +1,33 @@
+[
+  {
+    "name": "example",
+    "title": "Example",
+    "purpose": "An example trusted project: a few private services, some of them behind two VPN tunnels. Replace it with your own.",
+    "kind": "trusted",
+    "folder": ".",
+    "state": "inside",
+    "prefix": "",
+    "doors": ["main", "documents", "notify"],
+    "tunnels": { "tunnel": "172.29.1.10", "browser-tunnel": "172.29.1.11" },
+    "plain": { "subnet": "172.29.2.0/24", "bridge": "br-ex-plain" },
+    "user": "1000:1000",
+    "sealed": ["data/shared", "data/shared/incoming"],
+    "slice": true,
+    "given": ["TS_OPERATOR_LOGIN", "SERVER_PUBLIC_IP"],
+    "alert": { "room": "notify", "topic": "alerts", "token": "NOTIFY_TOKEN" }
+  },
+  {
+    "name": "demo",
+    "title": "Demo",
+    "purpose": "An example contained project: a program that is built, run and tried behind its own VPN tunnel, as a user of its own. Replace it with your own.",
+    "kind": "contained",
+    "folder": "deploy",
+    "state": "beside",
+    "prefix": "demo",
+    "doors": ["guest"],
+    "tunnels": { "tunnel": "172.29.1.12" },
+    "plain": { "subnet": "172.29.3.0/24", "bridge": "br-demo-plain" },
+    "user": "1001:1001",
+    "slice": true
+  }
+]

@@ -1,0 +1,10 @@
+# machine/systemd/server-update.timer — Sun *-*-* 05:00:00: update (the pinned images pulled again, every project's leak tests).
+[Unit]
+Description=Server timer: update (the pinned images pulled again, every project's leak tests)
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

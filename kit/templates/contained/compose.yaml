@@ -1,0 +1,81 @@
+# rooms/NAME/compose.yaml — the containers of the room NAME (kit/tools/contract.sh
+# checks every rule). Nothing of a contained project runs on the machine: what a
+# trusted room does in scripts, this room does in containers. Three services:
+#   NAME         the room itself, inside the project's tunnel
+#   NAME-build   a one-shot service that makes what the room then only reads
+#                (delete it, and the two lines that name it, when the image
+#                brings the program)
+#   NAME-test    the room's tests, run by the server for `test NAME`
+# Paths are relative to the project's folder on the server: ./data/NAME is
+# the room's state, ./live is the checkout (read-only, always).
+services:
+  NAME:
+    image: IMAGE:TAG                         # an exact tag; the image's name is one the list of projects allows
+    container_name: PROJECT-NAME
+    restart: unless-stopped
+    network_mode: "service:tunnel"           # a plain room deletes this line and the tunnel under depends_on
+    depends_on:
+      tunnel: { condition: service_healthy, restart: true }
+      NAME-build: { condition: service_completed_successfully }
+    user: "${PUID}:${PGID}"
+    command: ["/app/NAME", "serve"]
+    environment:
+      - TZ=${TZ}
+      - NAME_LISTEN=0.0.0.0:PORT             # every address of the namespace: the hallway comes from the bridge
+      - NAME_BASE_PATH=/NAME
+      - NAME_HOST=${SERVER_HOST}             # what the operator's browser calls the server; never printed, never logged
+      - NAME_API_KEY=${NAME_API_KEY}         # the room refuses to start when it is empty
+    volumes:
+      - ./data/NAME:/data
+      - ./data/NAME.app:/app:ro              # what the build made; the room only reads it
+    mem_limit: 256m                          # room.json ram_mb
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:                             # the tunnel's probe first, then the program
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1:9999 &&
+          wget -q -O /dev/null http://127.0.0.1:PORT/NAME/ping
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  NAME-build:                                # one-shot, plain: it fetches nothing
+    image: TOOLCHAIN:TAG
+    container_name: PROJECT-NAME-build
+    restart: "no"
+    user: "${PUID}:${PGID}"
+    working_dir: /src
+    command: ["sh", "deploy/rooms/NAME/build.sh"]
+    volumes:
+      - ./live:/src:ro                       # the checkout: tracked files only
+      - ./data/NAME.app:/out
+    tmpfs:
+      - /tmp:size=512m,mode=1777,nosuid,nodev
+    mem_limit: 1024m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  NAME-test:                                 # run by the server for `test NAME`; nothing depends on it
+    image: IMAGE:TAG
+    container_name: PROJECT-NAME-test
+    restart: "no"
+    network_mode: "service:tunnel"
+    depends_on:
+      tunnel: { condition: service_healthy, restart: true }
+    user: "${PUID}:${PGID}"
+    command: ["sh", "/room/check.sh"]
+    environment:
+      - NAME_API_KEY=${NAME_API_KEY}
+    volumes:
+      - ./live/deploy/rooms/NAME:/room:ro
+    mem_limit: 128m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

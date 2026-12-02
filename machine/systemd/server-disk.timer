@@ -1,0 +1,10 @@
+# machine/systemd/server-disk.timer — *:0/15: disk (warn when the one disk all projects share is 85 and 92 percent full).
+[Unit]
+Description=Server timer: disk (warn when the one disk all projects share is 85 and 92 percent full)
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=false
+
+[Install]
+WantedBy=timers.target

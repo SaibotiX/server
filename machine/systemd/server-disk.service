@@ -1,0 +1,14 @@
+# machine/systemd/server-disk.service — runs `server disk`
+# (warn when the one disk all projects share is 85 and 92 percent full), started by server-disk.timer.
+# Runs as the server's one account; a failure is told to the operator.
+[Unit]
+Description=Server: disk (warn when the one disk all projects share is 85 and 92 percent full)
+After=docker.service
+OnFailure=server-notify@%p.service
+
+[Service]
+Type=oneshot
+User=server
+WorkingDirectory=@SRV@/live
+ExecStart=@SRV@/live/bin/server disk
+TimeoutStartSec=600

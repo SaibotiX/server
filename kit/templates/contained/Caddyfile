@@ -1,0 +1,10 @@
+# rooms/NAME/Caddyfile — the room's route in the hallway. A contained room's
+# route is written in these forms and nothing else (kit/tools/contract.sh):
+# the matcher for /NAME and /NAME/*, handle, and reverse_proxy to the
+# project's own tunnel (PROJECT-tunnel) or, for a plain room, to the room's
+# own container (PROJECT-NAME). The program is told /NAME as its base path,
+# so the prefix passes through.
+@NAME path /NAME /NAME/*
+handle @NAME {
+	reverse_proxy PROJECT-tunnel:PORT
+}

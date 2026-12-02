@@ -1,0 +1,10 @@
+# machine/systemd/server-heal.timer — *:0/2: heal (restart unhealthy rooms of every project, at most one restart of a tunnel per hour, the rooms' own ticks).
+[Unit]
+Description=Server timer: heal (restart unhealthy rooms of every project, at most one restart of a tunnel per hour, the rooms' own ticks)
+
+[Timer]
+OnCalendar=*:0/2
+Persistent=false
+
+[Install]
+WantedBy=timers.target

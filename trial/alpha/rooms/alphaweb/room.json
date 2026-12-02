@@ -1,0 +1,16 @@
+{
+  "name": "alphaweb",
+  "title": "alphaweb",
+  "description": "A room of the trial's made-up trusted project (plain).",
+  "icon": "",
+  "tier": 1,
+  "namespace": "plain",
+  "door": "main",
+  "ports": { "alphaweb": 8200 },
+  "ram_mb": 64,
+  "needs": [],
+  "links": [ { "title": "alphaweb", "path": "/alphaweb/" } ],
+  "rotate": { "env": [], "password": [] },
+  "pinned": "2026-01-01",
+  "release_notes": "https://example.org/releases"
+}
